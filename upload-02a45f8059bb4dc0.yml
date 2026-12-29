@@ -1,0 +1,49 @@
+# Quva avtobus: APK yig'ish.
+# - Repozitoriy ildizida kod arxivi (.zip) bo'lsa, avval uni ochib, kodni repozitoriyga yozadi (bir marta).
+# - Ildizdagi google-services.json bo'lsa, ilova Firebase'ga ulanadi (jonli rejim).
+# - Har bir yangi o'zgarishda (masalan, fayl yuklanganda) APK o'zi yig'iladi.
+# Tayyor APK: Actions > Build APK > oxirgi yig'ish > Artifacts > quva-avtobus-apk
+name: Build APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Kodni arxivdan ochish (bir marta)
+        run: |
+          Z=$(ls *.zip 2>/dev/null | head -n 1 || true)
+          if [ -n "$Z" ]; then
+            unzip -o -q "$Z"
+            git rm -q "$Z"
+            git add -A
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Kodni arxivdan ochish"
+            git push
+          fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Firebase sozlamasi (bo'lsa)
+        env:
+          GSJ: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -f google-services.json ]; then cp google-services.json android/app/google-services.json; fi
+          if [ ! -f android/app/google-services.json ] && [ -n "$GSJ" ]; then printf '%s' "$GSJ" > android/app/google-services.json; fi
+          if [ -f android/app/google-services.json ]; then echo "Firebase sozlamasi topildi: jonli rejim"; else echo "Firebase sozlamasi yo'q: namoyish rejimi"; fi
+      - run: flutter pub get
+      - run: flutter test
+      - run: python3 tools/test_route_from_export.py
+      - run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quva-avtobus-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
