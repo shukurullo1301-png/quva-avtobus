@@ -1,7 +1,7 @@
-# Quva avtobus: APK yig'ish.
-# - Repozitoriy ildizida kod arxivi (.zip) bo'lsa, avval uni ochib, kodni repozitoriyga yozadi (bir marta).
-# - Ildizdagi google-services.json bo'lsa, ilova Firebase'ga ulanadi (jonli rejim).
-# - Har bir yangi o'zgarishda (masalan, fayl yuklanganda) APK o'zi yig'iladi.
+# Quva avtobus: APK yig'ish va yangi versiyani e'lon qilish.
+# - Ildizda kod arxivi (.zip) bo'lsa, avval uni ochib, kodni repozitoriyga yozadi.
+# - Asosiy ish tools/ci_build.sh da: Firebase sozlamasi, doimiy imzo, yig'ish,
+#   va hammasi tayyor bo'lsa ochiq yangilanish repozitoriyiga e'lon qilish.
 # Tayyor APK: Actions > Build APK > oxirgi yig'ish > Artifacts > quva-avtobus-apk
 name: Build APK
 on:
@@ -10,12 +10,15 @@ on:
     branches: [main]
 permissions:
   contents: write
+concurrency:
+  group: build-apk
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Kodni arxivdan ochish (bir marta)
+      - name: Kodni arxivdan ochish
         run: |
           Z=$(ls *.zip 2>/dev/null | head -n 1 || true)
           if [ -n "$Z" ]; then
@@ -32,17 +35,13 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-      - name: Firebase sozlamasi (bo'lsa)
+      - name: Yig'ish va e'lon qilish
         env:
-          GSJ: ${{ secrets.GOOGLE_SERVICES_JSON }}
-        run: |
-          if [ -f google-services.json ]; then cp google-services.json android/app/google-services.json; fi
-          if [ ! -f android/app/google-services.json ] && [ -n "$GSJ" ]; then printf '%s' "$GSJ" > android/app/google-services.json; fi
-          if [ -f android/app/google-services.json ]; then echo "Firebase sozlamasi topildi: jonli rejim"; else echo "Firebase sozlamasi yo'q: namoyish rejimi"; fi
-      - run: flutter pub get
-      - run: flutter test
-      - run: python3 tools/test_route_from_export.py
-      - run: flutter build apk --release
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          RELEASE_KEYSTORE: ${{ secrets.RELEASE_KEYSTORE }}
+          RELEASE_KEYSTORE_PASS: ${{ secrets.RELEASE_KEYSTORE_PASS }}
+        run: bash tools/ci_build.sh
       - uses: actions/upload-artifact@v4
         with:
           name: quva-avtobus-apk
