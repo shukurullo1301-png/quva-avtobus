@@ -6,8 +6,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'data/route_data.dart';
 import 'services/backend.dart';
+import 'services/update_service.dart';
 import 'ui/driver_screen.dart';
 import 'ui/passenger_screen.dart';
+import 'ui/update_banner.dart';
 
 /// Ilova holati: Firebase ulanganmi yoki namoyish rejimidami.
 class AppContext {
@@ -43,7 +45,8 @@ Future<void> main() async {
 
 class QuvaAvtobusApp extends StatelessWidget {
   final AppContext ctx;
-  const QuvaAvtobusApp({super.key, required this.ctx});
+  final UpdateService? updates;
+  const QuvaAvtobusApp({super.key, required this.ctx, this.updates});
 
   @override
   Widget build(BuildContext context) {
@@ -53,6 +56,10 @@ class QuvaAvtobusApp extends StatelessWidget {
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1565C0)),
         useMaterial3: true,
+      ),
+      builder: (context, child) => UpdateGate(
+        service: updates ?? GithubUpdateService(),
+        child: child ?? const SizedBox(),
       ),
       routes: {
         '/': (_) => PassengerScreen(ctx: ctx),

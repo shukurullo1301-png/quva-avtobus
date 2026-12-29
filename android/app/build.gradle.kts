@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -12,6 +14,15 @@ if (file("google-services.json").exists()) {
     logger.warn("google-services.json topilmadi: ilova namoyish rejimida yig'iladi")
 }
 
+// Doimiy imzo kaliti: android/key.properties bo'lsa, barcha versiyalar shu bitta
+// kalit bilan imzolanadi (yangilanish eski versiya ustiga o'rnatilishi uchun shart).
+// Fayl GitHub'dagi yig'ishda yashirin sozlamalardan yaratiladi, repozitoriyda turmaydi.
+val keyProps = Properties()
+val keyPropsFile = rootProject.file("key.properties")
+if (keyPropsFile.exists()) {
+    keyPropsFile.inputStream().use { keyProps.load(it) }
+}
+
 android {
     namespace = "uz.quvabus.quva_avtobus"
     // permission_handler kamida Android SDK 37 bilan yig'ishni talab qiladi
@@ -19,6 +30,8 @@ android {
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // ota_update kutubxonasi talabi
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -38,11 +51,25 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (keyPropsFile.exists()) {
+            create("release") {
+                storeFile = file(keyProps.getProperty("storeFile"))
+                storePassword = keyProps.getProperty("storePassword")
+                keyAlias = keyProps.getProperty("keyAlias")
+                keyPassword = keyProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (keyPropsFile.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                logger.warn("key.properties topilmadi: sinov kaliti bilan imzolanadi (yangilanish uchun yaramaydi)")
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }
@@ -55,4 +82,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
