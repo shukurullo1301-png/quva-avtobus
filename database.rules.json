@@ -1,0 +1,64 @@
+{
+  "rules": {
+    "buses": {
+      ".read": true,
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid && root.child('drivers').child(auth.uid).val() === true",
+        "number": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "dir": {
+          ".validate": "newData.val() === 1 || newData.val() === -1"
+        },
+        "active": {
+          ".validate": "newData.isBoolean()"
+        },
+        "route": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "p": {
+          ".validate": "newData.hasChildren(['la', 'lo', 't'])",
+          "la": {
+            ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90"
+          },
+          "lo": {
+            ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180"
+          },
+          "t": {
+            ".validate": "newData.isNumber()"
+          },
+          "s": {
+            ".validate": "newData.isNumber()"
+          },
+          "h": {
+            ".validate": "newData.isNumber()"
+          },
+          "a": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "tracks": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && root.child('drivers').child(auth.uid).val() === true"
+      }
+    },
+    "stopMarks": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && root.child('drivers').child(auth.uid).val() === true",
+        "$t": {
+          ".validate": "newData.hasChildren(['la','lo','t'])"
+        }
+      }
+    }
+  }
+}

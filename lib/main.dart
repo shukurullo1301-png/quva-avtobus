@@ -1,0 +1,63 @@
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_database/firebase_database.dart';
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'data/route_data.dart';
+import 'services/backend.dart';
+import 'ui/driver_screen.dart';
+import 'ui/passenger_screen.dart';
+
+/// Ilova holati: Firebase ulanganmi yoki namoyish rejimidami.
+class AppContext {
+  final RouteData route;
+  final FirebaseDatabase? db;
+  final BusSource source;
+  AppContext(this.route, this.db, this.source);
+  bool get firebaseReady => db != null;
+}
+
+Future<FirebaseDatabase?> _initFirebase() async {
+  // Veb-demoda Firebase sozlamasi yo'q: to'g'ridan-to'g'ri namoyish rejimi.
+  if (kIsWeb) return null;
+  try {
+    // android/app/google-services.json bo'lsa, sozlamalar shundan olinadi.
+    await Firebase.initializeApp();
+    return FirebaseDatabase.instance;
+  } catch (e) {
+    debugPrint('Firebase sozlanmagan, namoyish rejimi: $e');
+    return null;
+  }
+}
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final route = await RouteData.load();
+  final db = await _initFirebase();
+  final prefs = await SharedPreferences.getInstance();
+  final forceDemo = prefs.getBool('force_demo') ?? false;
+  final source = (db == null || forceDemo) ? DemoBusSource(route) : FirebaseBusSource(db);
+  runApp(QuvaAvtobusApp(ctx: AppContext(route, db, source)));
+}
+
+class QuvaAvtobusApp extends StatelessWidget {
+  final AppContext ctx;
+  const QuvaAvtobusApp({super.key, required this.ctx});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Quva avtobus',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1565C0)),
+        useMaterial3: true,
+      ),
+      routes: {
+        '/': (_) => PassengerScreen(ctx: ctx),
+        '/driver': (_) => DriverGate(ctx: ctx),
+      },
+    );
+  }
+}

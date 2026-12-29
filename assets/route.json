@@ -1,0 +1,17 @@
+{
+  "_izoh": "Quva va Farg'ona nuqtalari Vikipediyadagi shahar markazi koordinatalari (tekshirilgan). Avtovokzallarning va oraliq bekatlarning aniq joyi ochiq manbalarda topilmadi. Birinchi sinov reysida haydovchi 'Shu yerda bekat bor' tugmasini bosib bekatlarni belgilaydi, keyin tools/route_from_export.py bu faylni haqiqiy yo'l va bekatlar bilan yangilaydi. Yo'lovchi ro'yxatda bo'lmagan joyda tursa, 'Mening joylashuvim' ni tanlaydi.",
+  "name": "Quva – Farg'ona",
+  "stops": [
+    {
+      "name": "Quva (shahar markazi)",
+      "lat": 40.52472,
+      "lng": 72.07
+    },
+    {
+      "name": "Farg'ona (shahar markazi)",
+      "lat": 40.38639,
+      "lng": 71.78639
+    }
+  ],
+  "path": []
+}
