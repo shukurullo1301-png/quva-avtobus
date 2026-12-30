@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/geo.dart';
 import '../core/offline_queue.dart';
@@ -128,8 +129,79 @@ class FirebasePointSender implements PointSender {
   static String _two(int v) => v.toString().padLeft(2, '0');
 }
 
+/// Haydovchi ro'yxatdan o'tish ma'lumotlari va ularni tekshirish.
+class DriverSignupData {
+  final String name;
+  final String busNumber;
+  final String email;
+  final String password;
+  final String passwordRepeat;
+  const DriverSignupData({
+    required this.name,
+    required this.busNumber,
+    required this.email,
+    required this.password,
+    required this.passwordRepeat,
+  });
+
+  /// Xato bo'lsa, foydalanuvchiga ko'rsatiladigan matn; hammasi joyida bo'lsa null.
+  String? validate() {
+    final n = name.trim();
+    if (n.length < 2 || n.length > 60) return 'Ism va familiyani yozing';
+    final b = busNumber.trim();
+    if (b.isEmpty || b.length > 20) return 'Avtobus raqamini yozing (20 belgigacha)';
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email.trim())) {
+      return 'Email noto\'g\'ri';
+    }
+    if (password.length < 6) return 'Parol kamida 6 belgi bo\'lsin';
+    if (password != passwordRepeat) return 'Parollar bir xil emas';
+    return null;
+  }
+}
+
 class DriverAuth {
   static User? get current => FirebaseAuth.instance.currentUser;
+
+  /// Yangi haydovchi hisobi. Profil (ism, avtobus raqami) faqat haydovchining
+  /// o'ziga va tizim egasiga ko'rinadi. Joylashuv yuborish uchun tizim egasi
+  /// `drivers/UID = true` qilib tasdiqlashi kerak.
+  static Future<String?> signUp({
+    required String name,
+    required String busNumber,
+    required String email,
+    required String password,
+  }) async {
+    try {
+      final cred = await FirebaseAuth.instance
+          .createUserWithEmailAndPassword(email: email.trim(), password: password);
+      final uid = cred.user!.uid;
+      await FirebaseDatabase.instance.ref('driverProfiles/$uid').set({
+        'name': name,
+        'bus': busNumber,
+        'created': ServerValue.timestamp,
+      });
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('bus_number', busNumber);
+      return null;
+    } on FirebaseAuthException catch (e) {
+      switch (e.code) {
+        case 'email-already-in-use':
+          return 'Bu email bilan hisob bor. "Kirish" bo\'limidan kiring';
+        case 'invalid-email':
+          return 'Email noto\'g\'ri';
+        case 'weak-password':
+          return 'Parol juda oddiy. Uzunroq parol tanlang';
+        case 'network-request-failed':
+          return 'Internet yo\'q. Aloqa bor joyda qayta urinib ko\'ring';
+        case 'operation-not-allowed':
+          return 'Ro\'yxatdan o\'tish hozir yopiq. Tizim egasiga murojaat qiling';
+        default:
+          return 'Ro\'yxatdan o\'tib bo\'lmadi (${e.code})';
+      }
+    } catch (_) {
+      return 'Ro\'yxatdan o\'tib bo\'lmadi. Internetni tekshiring';
+    }
+  }
 
   static Future<String?> signIn(String email, String password) async {
     try {

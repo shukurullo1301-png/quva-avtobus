@@ -8,7 +8,7 @@ import 'data/route_data.dart';
 import 'services/backend.dart';
 import 'services/update_service.dart';
 import 'ui/driver_screen.dart';
-import 'ui/passenger_screen.dart';
+import 'ui/role_screen.dart';
 import 'ui/update_banner.dart';
 
 /// Ilova holati: Firebase ulanganmi yoki namoyish rejimidami.
@@ -62,7 +62,7 @@ class QuvaAvtobusApp extends StatelessWidget {
         child: child ?? const SizedBox(),
       ),
       routes: {
-        '/': (_) => PassengerScreen(ctx: ctx),
+        '/': (_) => RoleGate(ctx: ctx),
         '/driver': (_) => DriverGate(ctx: ctx),
       },
     );

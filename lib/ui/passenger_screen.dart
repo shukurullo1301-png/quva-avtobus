@@ -32,7 +32,9 @@ String etaText(EtaResult r) {
 
 class PassengerScreen extends StatefulWidget {
   final AppContext ctx;
-  const PassengerScreen({super.key, required this.ctx});
+  /// Bo'lim tanlov ekraniga qaytish (bo'lmasa, menyuda haydovchi rejimi chiqadi).
+  final VoidCallback? onSwitchRole;
+  const PassengerScreen({super.key, required this.ctx, this.onSwitchRole});
 
   @override
   State<PassengerScreen> createState() => _PassengerScreenState();
@@ -120,6 +122,7 @@ class _PassengerScreenState extends State<PassengerScreen> {
           PopupMenuButton<String>(
             onSelected: (v) async {
               if (v == 'driver') Navigator.of(context).pushNamed('/driver');
+              if (v == 'role') widget.onSwitchRole?.call();
               if (v == 'demo') {
                 final p = await SharedPreferences.getInstance();
                 final cur = p.getBool('force_demo') ?? false;
@@ -130,7 +133,10 @@ class _PassengerScreenState extends State<PassengerScreen> {
               }
             },
             itemBuilder: (_) => [
-              const PopupMenuItem(value: 'driver', child: Text('Haydovchi rejimi')),
+              if (widget.onSwitchRole != null)
+                const PopupMenuItem(value: 'role', child: Text('Bo\'limni almashtirish'))
+              else
+                const PopupMenuItem(value: 'driver', child: Text('Haydovchi rejimi')),
               if (widget.ctx.firebaseReady)
                 const PopupMenuItem(value: 'demo', child: Text('Namoyish rejimini yoqish/o\'chirish')),
             ],
