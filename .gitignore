@@ -50,7 +50,8 @@ app.*.map.json
 # Firebase sozlamasi har kimniki o'zi uchun
 android/app/google-services.json
 
-# Imzo kaliti hech qachon repozitoriyga tushmasin
+# Ochiq imzo kaliti va parollar repozitoriyga tushmasin (release.p12 parol bilan shifrlangan, u istisno)
 android/key.properties
 *.jks
+!android/app/release.p12
 *.keystore

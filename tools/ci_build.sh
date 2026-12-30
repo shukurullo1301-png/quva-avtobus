@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
-# GitHub Actions'da APK yig'ish va yangi versiyani e'lon qilish.
-# Kerakli yashirin sozlamalar (Settings > Secrets and variables > Actions):
-#   RELEASE_TOKEN  - ochiq yangilanish repozitoriyiga yozish va shu repozitoriy
-#                    yashirin sozlamalarini yozish huquqi bor token (bir marta).
-#   RELEASE_KEYSTORE, RELEASE_KEYSTORE_PASS - imzo kaliti. Bo'lmasa, birinchi
-#                    yig'ishda o'zi yaratiladi va RELEASE_TOKEN orqali saqlanadi.
-#   GOOGLE_SERVICES_JSON - ixtiyoriy; ildizdagi google-services.json ham bo'ladi.
+# GitHub Actions'da APK yig'ish va yangi versiyani shu repozitoriy relizlariga
+# e'lon qilish. Qo'shimcha token kerak emas: o'rnatilgan GITHUB_TOKEN ishlatiladi.
+#
+# Doimiy imzo kaliti: android/app/release.p12 (parol bilan shifrlangan).
+#   Parol yashirin sozlamada: Settings > Secrets and variables > Actions >
+#   RELEASE_KEYSTORE_PASS. Parol bo'lsa-yu, kalit fayli bo'lmasa, birinchi
+#   yig'ishda kalit o'zi yaratiladi va repozitoriyga yoziladi.
+#   Parol bo'lmasa, APK sinov kaliti bilan imzolanadi va e'lon qilinmaydi.
+# Firebase: ildizdagi google-services.json yoki GOOGLE_SERVICES_JSON sozlamasi.
 set -euo pipefail
 
-UPDATE_REPO="shukurullo1301-png/quva-avtobus-yangilanish"
 BUILD_NUMBER="${GITHUB_RUN_NUMBER:-1}"
 VERSION_NAME="1.0.${BUILD_NUMBER}"
+KS=android/app/release.p12
 
 # 1) Firebase sozlamasi
 if [ -f google-services.json ]; then cp google-services.json android/app/google-services.json; fi
@@ -21,31 +23,32 @@ LIVE=0
 if [ -f android/app/google-services.json ]; then LIVE=1; echo "Firebase sozlamasi topildi: jonli rejim"; else echo "Firebase sozlamasi yo'q: namoyish rejimi"; fi
 
 # 2) Doimiy imzo kaliti
-KS="$RUNNER_TEMP/release.jks"
-if [ -z "${RELEASE_KEYSTORE:-}" ] && [ -n "${RELEASE_TOKEN:-}" ]; then
-  echo "Imzo kaliti yo'q: yangisini yaratib, yashirin sozlamaga saqlayman"
-  PASS="$(openssl rand -hex 24)"
-  echo "::add-mask::$PASS"
-  keytool -genkeypair -v -keystore "$KS" -storetype PKCS12 -alias quva -keyalg RSA -keysize 4096 \
-    -validity 10000 -storepass "$PASS" -keypass "$PASS" -dname "CN=Quva avtobus, O=Quva avtobus, C=UZ" >/dev/null 2>&1
-  GH_TOKEN="$RELEASE_TOKEN" gh secret set RELEASE_KEYSTORE_PASS -R "$GITHUB_REPOSITORY" --body "$PASS"
-  base64 -w0 "$KS" | GH_TOKEN="$RELEASE_TOKEN" gh secret set RELEASE_KEYSTORE -R "$GITHUB_REPOSITORY"
-  RELEASE_KEYSTORE_PASS="$PASS"
-elif [ -n "${RELEASE_KEYSTORE:-}" ]; then
-  printf '%s' "$RELEASE_KEYSTORE" | base64 -d > "$KS"
-fi
 SIGNED=0
-if [ -f "$KS" ] && [ -n "${RELEASE_KEYSTORE_PASS:-}" ]; then
-  cat > android/key.properties <<PROPS
-storeFile=$KS
+if [ -n "${RELEASE_KEYSTORE_PASS:-}" ]; then
+  if [ ${#RELEASE_KEYSTORE_PASS} -lt 16 ]; then
+    echo "RELEASE_KEYSTORE_PASS juda qisqa (kamida 16 belgi kerak): imzo o'tkazib yuborildi"
+  else
+    if [ ! -f "$KS" ]; then
+      echo "Imzo kaliti yo'q: yangisini yaratib, repozitoriyga yozaman"
+      keytool -genkeypair -keystore "$KS" -storetype PKCS12 -alias quva -keyalg RSA -keysize 4096 \
+        -validity 10000 -storepass "$RELEASE_KEYSTORE_PASS" -keypass "$RELEASE_KEYSTORE_PASS" \
+        -dname "CN=Quva avtobus, O=Quva avtobus, C=UZ" >/dev/null 2>&1
+      git add -f "$KS"
+      git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+        commit -q -m "Doimiy imzo kaliti (parol bilan shifrlangan)"
+      git push
+    fi
+    cat > android/key.properties <<PROPS
+storeFile=release.p12
 storePassword=$RELEASE_KEYSTORE_PASS
 keyAlias=quva
 keyPassword=$RELEASE_KEYSTORE_PASS
 PROPS
-  SIGNED=1
-  echo "Doimiy kalit bilan imzolanadi"
+    SIGNED=1
+    echo "Doimiy kalit bilan imzolanadi"
+  fi
 else
-  echo "Doimiy kalit yo'q: sinov kaliti bilan imzolanadi, e'lon qilinmaydi"
+  echo "RELEASE_KEYSTORE_PASS yo'q: sinov kaliti bilan imzolanadi, e'lon qilinmaydi"
 fi
 
 # 3) Tekshiruv va yig'ish
@@ -56,23 +59,23 @@ flutter build apk --release --build-number="$BUILD_NUMBER" --build-name="$VERSIO
 APK=build/app/outputs/flutter-apk/app-release.apk
 rm -f android/key.properties
 
-# 4) E'lon qilish: faqat jonli rejim, doimiy kalit va token bo'lsa
-if [ "$LIVE" = 1 ] && [ "$SIGNED" = 1 ] && [ -n "${RELEASE_TOKEN:-}" ]; then
+# 4) E'lon qilish: faqat jonli rejim va doimiy kalit bo'lsa
+if [ "$LIVE" = 1 ] && [ "$SIGNED" = 1 ] && [ -n "${GH_TOKEN:-}" ]; then
   TAG="v$VERSION_NAME"
   OUT="$RUNNER_TEMP/release"; mkdir -p "$OUT"
   cp "$APK" "$OUT/quva-avtobus.apk"
   SHA="$(sha256sum "$OUT/quva-avtobus.apk" | cut -d' ' -f1)"
   MSG="$(git log -1 --pretty=%s | head -c 200)"
   python3 - "$OUT/version.json" "$BUILD_NUMBER" "$VERSION_NAME" \
-    "https://github.com/$UPDATE_REPO/releases/download/$TAG/quva-avtobus.apk" "$SHA" "$MSG" <<'PY'
+    "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/quva-avtobus.apk" "$SHA" "$MSG" <<'PY'
 import json, sys
 path, code, name, url, sha, notes = sys.argv[1:]
 json.dump({"versionCode": int(code), "versionName": name, "apkUrl": url,
            "sha256": sha, "notes": notes}, open(path, "w"), ensure_ascii=False)
 PY
-  GH_TOKEN="$RELEASE_TOKEN" gh release create "$TAG" "$OUT/quva-avtobus.apk" "$OUT/version.json" \
-    -R "$UPDATE_REPO" --title "Quva avtobus $VERSION_NAME" --notes "$MSG" --latest
+  gh release create "$TAG" "$OUT/quva-avtobus.apk" "$OUT/version.json" \
+    -R "$GITHUB_REPOSITORY" --title "Quva avtobus $VERSION_NAME" --notes "$MSG" --latest
   echo "E'lon qilindi: $TAG"
 else
-  echo "E'lon qilinmadi (jonli=$LIVE, imzo=$SIGNED, token=$([ -n "${RELEASE_TOKEN:-}" ] && echo bor || echo yo\'q))"
+  echo "E'lon qilinmadi (jonli=$LIVE, imzo=$SIGNED)"
 fi

@@ -1,8 +1,8 @@
 import 'dart:convert';
 
-/// Yangi versiyalar e'lon qilinadigan ochiq repozitoriy (faqat APK va
-/// versiya fayli turadi, kod emas).
-const String updateRepo = 'shukurullo1301-png/quva-avtobus-yangilanish';
+/// Yangi versiyalar e'lon qilinadigan ochiq repozitoriy (relizlarida APK va
+/// versiya fayli turadi).
+const String updateRepo = 'shukurullo1301-png/quva-avtobus';
 
 /// Eng oxirgi versiya haqidagi fayl manzili.
 final Uri latestVersionUrl =
