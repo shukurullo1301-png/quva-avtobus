@@ -71,7 +71,7 @@ void main() {
     SharedPreferences.setMockInitialValues({UserRole.key: UserRole.driver});
     await tester.pumpWidget(MaterialApp(home: RoleGate(ctx: _ctx())));
     await tester.pump();
-    expect(find.textContaining('Firebase serveriga ulangan'), findsOneWidget);
+    expect(find.text('Bu xato emas'), findsOneWidget);
     expect(find.byTooltip('Bo\'limni almashtirish'), findsOneWidget);
     await tester.tap(find.byTooltip('Bo\'limni almashtirish'));
     await tester.pump();

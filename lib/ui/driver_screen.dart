@@ -32,14 +32,7 @@ class DriverGate extends StatelessWidget {
     if (!ctx.firebaseReady) {
       return Scaffold(
         appBar: AppBar(title: const Text('Haydovchi rejimi'), actions: switchAction),
-        body: const Padding(
-          padding: EdgeInsets.all(24),
-          child: Text(
-            'Haydovchi rejimi ishlashi uchun ilova Firebase serveriga ulangan bo\'lishi kerak.\n\n'
-            'Hozir ilova namoyish rejimida: xaritadagi avtobuslar soxta.\n\n'
-            'Ulash tartibi README faylida yozilgan (google-services.json faylini qo\'yib, ilovani qayta yig\'ish).',
-          ),
-        ),
+        body: _NotConnectedYet(onSwitchRole: onSwitchRole),
       );
     }
     return StreamBuilder<User?>(
@@ -468,6 +461,50 @@ class _DriverScreenState extends State<DriverScreen> {
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Yopish')),
         ],
       ),
+    );
+  }
+}
+
+/// Sinov (namoyish) versiyasida haydovchi bo'limi o'rniga chiqadigan ekran.
+class _NotConnectedYet extends StatelessWidget {
+  final VoidCallback? onSwitchRole;
+  const _NotConnectedYet({this.onSwitchRole});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        Icon(Icons.cloud_off, size: 64, color: Theme.of(context).colorScheme.primary),
+        const SizedBox(height: 16),
+        Text('Bu xato emas', style: t.headlineSmall, textAlign: TextAlign.center),
+        const SizedBox(height: 16),
+        Text(
+          'Siz hozir ilovaning sinov versiyasidasiz. U hali serverga ulanmagan, '
+          'shuning uchun haydovchi ro\'yxatdan o\'ta olmaydi va avtobus joylashuvi yuborilmaydi.',
+          style: t.bodyLarge,
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'Yo\'lovchi bo\'limidagi avtobuslar ham hozircha namuna uchun ko\'rsatilgan.',
+          style: t.bodyLarge,
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'Server ulangach, ilovada "Yangilash" tugmasi chiqadi. Yangilagandan keyin '
+          'bu bo\'limda ro\'yxatdan o\'tish ochiladi.',
+          style: t.bodyLarge,
+        ),
+        if (onSwitchRole != null) ...[
+          const SizedBox(height: 24),
+          FilledButton.icon(
+            onPressed: onSwitchRole,
+            icon: const Icon(Icons.person),
+            label: const Text('Yo\'lovchi bo\'limiga o\'tish'),
+          ),
+        ],
+      ],
     );
   }
 }
