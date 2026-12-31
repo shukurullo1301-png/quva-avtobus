@@ -26,7 +26,7 @@ if [ -f android/app/google-services.json ]; then LIVE=1; echo "Firebase sozlamas
 SIGNED=0
 if [ -n "${RELEASE_KEYSTORE_PASS:-}" ]; then
   if [ ${#RELEASE_KEYSTORE_PASS} -lt 16 ]; then
-    echo "RELEASE_KEYSTORE_PASS juda qisqa (kamida 16 belgi kerak): imzo o'tkazib yuborildi"
+    echo "RELEASE_KEYSTORE_PASS juda qisqa: ${#RELEASE_KEYSTORE_PASS} belgi, kamida 16 kerak. Imzo o'tkazib yuborildi"
   else
     if [ ! -f "$KS" ]; then
       echo "Imzo kaliti yo'q: yangisini yaratib, repozitoriyga yozaman"
