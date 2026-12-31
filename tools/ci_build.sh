@@ -7,7 +7,8 @@
 #   RELEASE_KEYSTORE_PASS. Parol bo'lsa-yu, kalit fayli bo'lmasa, birinchi
 #   yig'ishda kalit o'zi yaratiladi va repozitoriyga yoziladi.
 #   Parol bo'lmasa, APK sinov kaliti bilan imzolanadi va e'lon qilinmaydi.
-# Firebase: ildizdagi google-services.json yoki GOOGLE_SERVICES_JSON sozlamasi.
+# Firebase: ildizdagi google-services.json yoki GOOGLE_SERVICES_JSON sozlamasi
+#   (butun fayl matni yoki faqat Android API kaliti).
 set -euo pipefail
 
 BUILD_NUMBER="${GITHUB_RUN_NUMBER:-1}"
@@ -17,7 +18,38 @@ KS=android/app/release.p12
 # 1) Firebase sozlamasi
 if [ -f google-services.json ]; then cp google-services.json android/app/google-services.json; fi
 if [ ! -f android/app/google-services.json ] && [ -n "${GOOGLE_SERVICES_JSON:-}" ]; then
-  printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+  GS_VAL="$(printf '%s' "$GOOGLE_SERVICES_JSON" | tr -d '[:space:]')"
+  case "$GS_VAL" in
+    "{"*)
+      printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json ;;
+    *)
+      # Faqat Android API kaliti berilgan: qolgan ochiq qiymatlardan faylni yig'amiz.
+      echo "Firebase API kaliti berilgan: google-services.json shu kalitdan yig'iladi"
+      GS_KEY="$GS_VAL" python3 - <<'PY'
+import json, os
+cfg = {
+  "project_info": {
+    "project_number": "458443398605",
+    "firebase_url": "https://quva-avtobus-default-rtdb.europe-west1.firebasedatabase.app",
+    "project_id": "quva-avtobus",
+    "storage_bucket": "quva-avtobus.firebasestorage.app",
+  },
+  "client": [{
+    "client_info": {
+      "mobilesdk_app_id": "1:458443398605:android:1cb9527ec889d4605c3884",
+      "android_client_info": {"package_name": "uz.quvabus.quva_avtobus"},
+    },
+    "oauth_client": [],
+    "api_key": [{"current_key": os.environ["GS_KEY"]}],
+    "services": {"appinvite_service": {"other_platform_oauth_client": []}},
+  }],
+  "configuration_version": "1",
+}
+with open("android/app/google-services.json", "w") as f:
+    json.dump(cfg, f, indent=2)
+PY
+      ;;
+  esac
 fi
 LIVE=0
 if [ -f android/app/google-services.json ]; then LIVE=1; echo "Firebase sozlamasi topildi: jonli rejim"; else echo "Firebase sozlamasi yo'q: namoyish rejimi"; fi
