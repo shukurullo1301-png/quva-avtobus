@@ -10,16 +10,20 @@ class BusStop {
   const BusStop(this.name, this.point);
 }
 
-/// Yo'nalish ma'lumoti: assets/route.json faylidan o'qiladi.
+/// Bitta yo'nalish (masalan, "Qo'shkechik orqali"): assets/route.json dan.
 class RouteData {
+  /// Haydovchi ilovasi serverga yuboradigan nom (buses/UID/route).
+  final String id;
   final String name;
   final List<BusStop> stops;
   final RoutePath path;
 
-  RouteData(this.name, this.stops, this.path);
+  RouteData(this.name, this.stops, this.path, {this.id = defaultId});
 
-  static RouteData parse(String jsonText) {
-    final m = jsonDecode(jsonText) as Map<String, dynamic>;
+  /// Eski ilovalar shu nomni yuboradi: u birinchi yo'nalish hisoblanadi.
+  static const defaultId = 'quva-fargona';
+
+  static RouteData _fromMap(Map<String, dynamic> m) {
     final stops = (m['stops'] as List)
         .map((s) => BusStop(
               s['name'] as String,
@@ -32,9 +36,26 @@ class RouteData {
         : rawPath
             .map((e) => GeoPoint((e[0] as num).toDouble(), (e[1] as num).toDouble()))
             .toList();
-    return RouteData(m['name'] as String? ?? 'Yo\'nalish', stops, RoutePath(pts));
+    return RouteData(m['name'] as String? ?? 'Yo\'nalish', stops, RoutePath(pts),
+        id: m['id'] as String? ?? defaultId);
   }
 
-  static Future<RouteData> load() async =>
-      parse(await rootBundle.loadString('assets/route.json'));
+  /// Fayldagi barcha yo'nalishlar (eski bitta yo'nalishli fayl ham o'qiladi).
+  static List<RouteData> parseAll(String jsonText) {
+    final m = jsonDecode(jsonText) as Map<String, dynamic>;
+    final list = m['routes'] as List?;
+    if (list == null) return [_fromMap(m)];
+    return list.map((e) => _fromMap(e as Map<String, dynamic>)).toList();
+  }
+
+  /// Birinchi (asosiy) yo'nalish.
+  static RouteData parse(String jsonText) => parseAll(jsonText).first;
+
+  static Future<List<RouteData>> loadAll() async =>
+      parseAll(await rootBundle.loadString('assets/route.json'));
 }
+
+/// Avtobus yuborgan yo'nalish nomi bo'yicha yo'nalishni topadi; noma'lum
+/// bo'lsa (eski ilova) birinchisi.
+RouteData routeFor(List<RouteData> routes, String? id) =>
+    routes.firstWhere((r) => r.id == id, orElse: () => routes.first);

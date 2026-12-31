@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../main.dart';
+import 'admin_screen.dart';
 import 'driver_screen.dart';
 import 'passenger_screen.dart';
 
@@ -10,6 +11,7 @@ class UserRole {
   static const key = 'user_role';
   static const driver = 'driver';
   static const passenger = 'passenger';
+  static const admin = 'admin';
   static const passengerNameKey = 'passenger_name';
 
   static Future<String?> load() async =>
@@ -65,6 +67,8 @@ class _RoleGateState extends State<RoleGate> {
         return PassengerScreen(ctx: widget.ctx, onSwitchRole: () => _set(null));
       case UserRole.driver:
         return DriverGate(ctx: widget.ctx, onSwitchRole: () => _set(null));
+      case UserRole.admin:
+        return AdminGate(ctx: widget.ctx, onSwitchRole: () => _set(null));
       case 'passenger_signup':
         return PassengerSignupScreen(
           ctx: widget.ctx,
@@ -84,6 +88,7 @@ class _RoleGateState extends State<RoleGate> {
             }
           },
           onDriver: () => _set(UserRole.driver),
+          onAdmin: () => _set(UserRole.admin),
         );
     }
   }
@@ -92,7 +97,9 @@ class _RoleGateState extends State<RoleGate> {
 class RoleChoiceScreen extends StatelessWidget {
   final VoidCallback onPassenger;
   final VoidCallback onDriver;
-  const RoleChoiceScreen({super.key, required this.onPassenger, required this.onDriver});
+  final VoidCallback? onAdmin;
+  const RoleChoiceScreen(
+      {super.key, required this.onPassenger, required this.onDriver, this.onAdmin});
 
   @override
   Widget build(BuildContext context) {
@@ -122,12 +129,14 @@ class RoleChoiceScreen extends StatelessWidget {
               _RoleButton(
                 icon: Icons.drive_eta,
                 title: 'Haydovchi',
-                subtitle: 'Reys paytida avtobus joylashuvini yuborish',
+                subtitle: 'Boshqaruvchi bergan login bilan kirib, joylashuvni yuborish',
                 onTap: onDriver,
               ),
               const Spacer(),
               Text('Bo\'limni keyin menyudan almashtirish mumkin.',
                   textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
+              if (onAdmin != null)
+                TextButton(onPressed: onAdmin, child: const Text('Boshqaruvchi (admin)')),
             ],
           ),
         ),
@@ -196,6 +205,7 @@ class PassengerSignupScreen extends StatefulWidget {
 
 class _PassengerSignupScreenState extends State<PassengerSignupScreen> {
   final _name = TextEditingController();
+  int _route = 0;
   int _stop = 0;
   String? _error;
 
@@ -207,13 +217,15 @@ class _PassengerSignupScreenState extends State<PassengerSignupScreen> {
     }
     final p = await SharedPreferences.getInstance();
     await p.setString(UserRole.passengerNameKey, name);
+    await p.setString('route_id', widget.ctx.routes[_route].id);
     await p.setInt('stop_index', _stop);
     widget.onDone();
   }
 
   @override
   Widget build(BuildContext context) {
-    final stops = widget.ctx.route.stops;
+    final routes = widget.ctx.routes;
+    final stops = routes[_route].stops;
     return Scaffold(
       appBar: AppBar(
         leading: BackButton(onPressed: widget.onBack),
@@ -233,8 +245,25 @@ class _PassengerSignupScreenState extends State<PassengerSignupScreen> {
               errorText: _error,
             ),
           ),
+          if (routes.length > 1) ...[
+            const SizedBox(height: 16),
+            DropdownButtonFormField<int>(
+              initialValue: _route,
+              decoration: const InputDecoration(
+                  labelText: 'Qaysi yo\'nalishdagi avtobusda yurasiz', border: OutlineInputBorder()),
+              items: [
+                for (var i = 0; i < routes.length; i++)
+                  DropdownMenuItem(value: i, child: Text(routes[i].name)),
+              ],
+              onChanged: (v) => setState(() {
+                _route = v ?? 0;
+                if (_stop >= 0) _stop = 0;
+              }),
+            ),
+          ],
           const SizedBox(height: 16),
           DropdownButtonFormField<int>(
+            key: ValueKey('signup-stops-$_route'),
             initialValue: _stop,
             decoration:
                 const InputDecoration(labelText: 'Odatda qaysi bekatdan chiqasiz', border: OutlineInputBorder()),

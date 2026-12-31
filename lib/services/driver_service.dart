@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/offline_queue.dart';
 import '../data/models.dart';
+import '../data/route_data.dart';
 import 'backend.dart';
 
 /// Navbatni telefon xotirasida saqlash.
@@ -28,6 +29,7 @@ class DriverService extends ChangeNotifier {
   static const _kActive = 'trip_active';
   static const _kNumber = 'bus_number';
   static const _kDir = 'trip_dir';
+  static const _kRoute = 'trip_route';
 
   final FirebaseDatabase db;
   final String uid;
@@ -40,6 +42,8 @@ class DriverService extends ChangeNotifier {
   bool starting = false;
   String number = '';
   TripDirection direction = TripDirection.forward;
+  /// Tanlangan yo'nalish nomi (masalan, "talmazar").
+  String routeId = RouteData.defaultId;
   Position? lastFix;
   DateTime? lastSentAt;
   String? error;
@@ -55,6 +59,7 @@ class DriverService extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     number = prefs.getString(_kNumber) ?? '';
     direction = TripDirection.fromCode(prefs.getInt(_kDir));
+    routeId = prefs.getString(_kRoute) ?? RouteData.defaultId;
     await queue.init();
     notifyListeners();
     // Ilova yopilib qolgan bo'lsa, reysni davom ettiramiz.
@@ -69,6 +74,13 @@ class DriverService extends ChangeNotifier {
     number = v.trim();
     (await SharedPreferences.getInstance()).setString(_kNumber, number);
     notifyListeners();
+  }
+
+  Future<void> setRoute(String id) async {
+    routeId = id;
+    (await SharedPreferences.getInstance()).setString(_kRoute, id);
+    notifyListeners();
+    if (active) unawaited(_sendTripFlag());
   }
 
   Future<void> setDirection(TripDirection d) async {
@@ -182,6 +194,7 @@ class DriverService extends ChangeNotifier {
         't': t,
         'name': name.trim().isEmpty ? 'Bekat' : name.trim(),
         'dir': direction.code,
+        'route': routeId,
       }).timeout(const Duration(seconds: 12));
       return 'Bekat belgilandi.';
     } catch (_) {
@@ -218,7 +231,7 @@ class DriverService extends ChangeNotifier {
 
   Future<void> _sendTripFlag() async {
     try {
-      await _sender.setTrip(active: active, number: number, dir: direction);
+      await _sender.setTrip(active: active, number: number, dir: direction, routeId: routeId);
       _tripFlagPending = false;
     } on FirebaseException catch (e) {
       _tripFlagPending = true;

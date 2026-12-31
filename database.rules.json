@@ -61,20 +61,27 @@
       }
     },
     "drivers": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid"
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+        ".validate": "newData.isBoolean()"
       }
     },
     "driverProfiles": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
         ".validate": "newData.hasChildren(['name','bus'])",
         "name": {
           ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 60"
         },
         "bus": {
           ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20"
+        },
+        "login": {
+          ".validate": "newData.isString() && newData.val().length <= 60"
         },
         "created": {
           ".validate": "newData.isNumber()"
@@ -83,6 +90,18 @@
           ".validate": false
         }
       }
+    },
+    "admins": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && ((auth.uid === $uid && !root.child('adminSet').exists()) || root.child('admins').child(auth.uid).val() === true)",
+        ".validate": "newData.isBoolean()"
+      }
+    },
+    "adminSet": {
+      ".read": true,
+      ".write": "auth != null && !data.exists() && newData.parent().child('admins').child(auth.uid).val() === true",
+      ".validate": "newData.val() === true"
     }
   }
 }

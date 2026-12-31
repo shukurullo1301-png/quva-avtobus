@@ -14,20 +14,23 @@ AppContext _ctx() {
 }
 
 void main() {
-  test('haydovchi ro\'yxatdan o\'tish ma\'lumotlari tekshiriladi', () {
-    DriverSignupData d(
-            {String n = 'Ali Valiyev',
-            String b = 'Q-01',
-            String e = 'ali@misol.uz',
-            String p = 'parol123',
-            String p2 = 'parol123'}) =>
-        DriverSignupData(name: n, busNumber: b, email: e, password: p, passwordRepeat: p2);
+  test('boshqaruvchi qo\'shadigan haydovchi ma\'lumotlari tekshiriladi', () {
+    NewDriverData d(
+            {String n = 'Ali Valiyev', String b = 'Q-01', String l = 'ali01', String p = 'parol123'}) =>
+        NewDriverData(name: n, busNumber: b, login: l, password: p);
     expect(d().validate(), isNull);
+    expect(d(l: 'Ali01').validate(), isNull);
     expect(d(n: 'A').validate(), isNotNull);
     expect(d(b: '').validate(), isNotNull);
-    expect(d(e: 'ali').validate(), isNotNull);
-    expect(d(p: '123', p2: '123').validate(), isNotNull);
-    expect(d(p2: 'boshqa12').validate(), 'Parollar bir xil emas');
+    expect(d(l: 'al').validate(), isNotNull);
+    expect(d(l: 'ali 01').validate(), isNotNull);
+    expect(d(p: '123').validate(), isNotNull);
+  });
+
+  test('login emailga aylantiriladi va qaytariladi', () {
+    expect(loginToEmail(' Ali01 '), 'ali01@$loginDomain');
+    expect(loginToEmail('men@gmail.com'), 'men@gmail.com');
+    expect(emailToLogin('ali01@$loginDomain'), 'ali01');
   });
 
   testWidgets('birinchi ochilishda bo\'lim tanlanadi, yo\'lovchi ro\'yxatdan o\'tadi', (tester) async {
@@ -36,6 +39,7 @@ void main() {
     await tester.pump();
     expect(find.text('Kim sifatida foydalanasiz?'), findsOneWidget);
     expect(find.text('Haydovchi'), findsOneWidget);
+    expect(find.text('Boshqaruvchi (admin)'), findsOneWidget);
 
     await tester.tap(find.text('Yo\'lovchi'));
     await tester.pumpAndSettle();

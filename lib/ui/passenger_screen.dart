@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/eta.dart';
 import '../core/geo.dart';
 import '../data/models.dart';
+import '../data/route_data.dart';
 import '../main.dart';
 import '../services/backend.dart';
 
@@ -41,7 +42,12 @@ class PassengerScreen extends StatefulWidget {
 }
 
 class _PassengerScreenState extends State<PassengerScreen> {
-  late final EtaCalculator _calc = EtaCalculator(widget.ctx.route.path);
+  late final Map<String, EtaCalculator> _calcs = {
+    for (final r in widget.ctx.routes) r.id: EtaCalculator(r.path)
+  };
+  /// Tanlangan yo'nalish ([AppContext.routes] ichidagi o'rni).
+  int _routeIndex = 0;
+  RouteData get _route => widget.ctx.routes[_routeIndex];
   final _map = MapController();
   StreamSubscription<List<BusState>>? _sub;
   Timer? _tick;
@@ -65,11 +71,14 @@ class _PassengerScreenState extends State<PassengerScreen> {
     // "N daqiqa oldin" yozuvlari yangilanib turishi uchun.
     _tick = Timer.periodic(const Duration(seconds: 15), (_) => setState(() {}));
     SharedPreferences.getInstance().then((p) {
+      final routeId = p.getString('route_id');
+      final ri = widget.ctx.routes.indexWhere((r) => r.id == routeId);
       final i = p.getInt('stop_index') ?? 0;
       if (!mounted) return;
+      if (ri > 0) setState(() => _routeIndex = ri);
       if (i == myLocationIndex) {
         _selectStop(i);
-      } else if (i >= 0 && i < widget.ctx.route.stops.length) {
+      } else if (i >= 0 && i < _route.stops.length) {
         setState(() => _stopIndex = i);
       }
     });
@@ -84,16 +93,19 @@ class _PassengerScreenState extends State<PassengerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final route = widget.ctx.route;
+    final route = _route;
+    final calc = _calcs[route.id]!;
     final usingMe = _stopIndex == myLocationIndex;
     final GeoPoint? stopPoint =
         usingMe ? _myPoint : route.stops[_stopIndex].point;
     final now = DateTime.now();
-    final buses = visibleBuses(_all, now);
+    final buses = visibleBuses(_all, now)
+        .where((b) => routeFor(widget.ctx.routes, b.routeId).id == route.id)
+        .toList();
     final rows = buses
         .map((b) => (
               bus: b,
-              eta: _calc.estimate(
+              eta: calc.estimate(
                   point: b.point!,
                   direction: b.direction,
                   stop: stopPoint ?? route.stops.first.point,
@@ -112,7 +124,7 @@ class _PassengerScreenState extends State<PassengerScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(route.name),
+        title: Text(widget.ctx.routes.length > 1 ? 'Quva – Farg\'ona' : route.name),
         actions: [
           if (widget.ctx.source.isDemo)
             const Padding(
@@ -156,6 +168,13 @@ class _PassengerScreenState extends State<PassengerScreen> {
                   userAgentPackageName: 'uz.quvabus.quva_avtobus',
                 ),
                 PolylineLayer(polylines: [
+                  for (final other in widget.ctx.routes)
+                    if (other.id != route.id)
+                      Polyline(
+                        points: other.path.points.map(_ll).toList(),
+                        strokeWidth: 3,
+                        color: Colors.grey.withValues(alpha: 0.5),
+                      ),
                   Polyline(
                     points: route.path.points.map(_ll).toList(),
                     strokeWidth: 5,
@@ -213,9 +232,22 @@ class _PassengerScreenState extends State<PassengerScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (widget.ctx.routes.length > 1)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: SegmentedButton<int>(
+                      segments: [
+                        for (var i = 0; i < widget.ctx.routes.length; i++)
+                          ButtonSegment(value: i, label: Text(widget.ctx.routes[i].name)),
+                      ],
+                      selected: {_routeIndex},
+                      onSelectionChanged: (v) => _selectRoute(v.first),
+                    ),
+                  ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                   child: DropdownButtonFormField<int>(
+                    key: ValueKey('stops-${route.id}'),
                     initialValue: _stopIndex,
                     decoration: const InputDecoration(
                         labelText: 'Mening bekatim', border: OutlineInputBorder()),
@@ -266,6 +298,18 @@ class _PassengerScreenState extends State<PassengerScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _selectRoute(int ri) async {
+    if (ri == _routeIndex) return;
+    setState(() {
+      _routeIndex = ri;
+      if (_stopIndex != myLocationIndex) _stopIndex = 0;
+    });
+    final p = await SharedPreferences.getInstance();
+    await p.setString('route_id', _route.id);
+    if (_stopIndex != myLocationIndex) await p.setInt('stop_index', _stopIndex);
+    _map.move(_ll(_route.path.pointAt(_route.path.lengthM / 2)), 11);
   }
 
   Future<void> _selectStop(int i) async {

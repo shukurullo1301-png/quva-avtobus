@@ -1,10 +1,10 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart' as ph;
 
 import '../data/models.dart';
+import '../data/route_data.dart';
 import '../main.dart';
 import '../services/backend.dart';
 import '../services/driver_service.dart';
@@ -63,7 +63,7 @@ class DriverGate extends StatelessWidget {
   }
 }
 
-/// Ro'yxatdan o'tgan, lekin hali tasdiqlanmagan haydovchi.
+/// Hisobi o'chirilgan (yoki haydovchi bo'lmagan) foydalanuvchi.
 class _PendingScreen extends StatelessWidget {
   final String uid;
   final List<Widget> actions;
@@ -72,97 +72,61 @@ class _PendingScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Tasdiqlash kutilmoqda'), actions: actions),
+      appBar: AppBar(title: const Text('Haydovchi'), actions: actions),
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          const Icon(Icons.hourglass_top, size: 48),
+          const Icon(Icons.block, size: 48),
           const SizedBox(height: 16),
           const Text(
-            'Ro\'yxatdan o\'tdingiz. Tizim egasi sizni tasdiqlagach, shu ekran o\'zi '
-            'reys ekraniga almashadi.\n\nQuyidagi raqamni tizim egasiga yuboring:',
-          ),
-          const SizedBox(height: 12),
-          SelectableText(uid, style: const TextStyle(fontFamily: 'monospace')),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            icon: const Icon(Icons.copy),
-            label: const Text('Nusxalash'),
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: uid));
-              ScaffoldMessenger.of(context)
-                  .showSnackBar(const SnackBar(content: Text('Nusxalandi')));
-            },
+            'Bu hisob hozir haydovchi sifatida faol emas. Boshqaruvchi uni yoqqach, '
+            'shu ekran o\'zi reys ekraniga almashadi.',
           ),
           const SizedBox(height: 24),
-          TextButton(onPressed: () => DriverAuth.signOut(), child: const Text('Chiqish')),
+          FilledButton(onPressed: () => DriverAuth.signOut(), child: const Text('Chiqish')),
         ],
       ),
     );
   }
 }
 
-/// Haydovchi: kirish yoki ro'yxatdan o'tish.
+/// Haydovchi kirishi: login va parolni boshqaruvchi beradi.
 class _AuthScreen extends StatelessWidget {
   final List<Widget> actions;
   const _AuthScreen({required this.actions});
 
   @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Haydovchi'),
-          actions: actions,
-          bottom: const TabBar(tabs: [
-            Tab(text: 'Ro\'yxatdan o\'tish'),
-            Tab(text: 'Kirish'),
-          ]),
-        ),
-        body: const TabBarView(children: [_SignupForm(), _LoginScreen()]),
+    return Scaffold(
+      appBar: AppBar(title: const Text('Haydovchi'), actions: actions),
+      body: const LoginForm(
+        intro: 'Boshqaruvchi bergan login va parol bilan kiring. '
+            'Login yo\'q bo\'lsa, boshqaruvchiga murojaat qiling.',
       ),
     );
   }
 }
 
-class _SignupForm extends StatefulWidget {
-  const _SignupForm();
+/// Login va parol formasi (haydovchi va boshqaruvchi uchun umumiy).
+class LoginForm extends StatefulWidget {
+  final String intro;
+  const LoginForm({super.key, required this.intro});
   @override
-  State<_SignupForm> createState() => _SignupFormState();
+  State<LoginForm> createState() => _LoginFormState();
 }
 
-class _SignupFormState extends State<_SignupForm> {
-  final _name = TextEditingController();
-  final _bus = TextEditingController();
-  final _email = TextEditingController();
+class _LoginFormState extends State<LoginForm> {
+  final _login = TextEditingController();
   final _pass = TextEditingController();
-  final _pass2 = TextEditingController();
   String? _error;
   bool _busy = false;
 
   Future<void> _submit() async {
-    final v = DriverSignupData(
-      name: _name.text,
-      busNumber: _bus.text,
-      email: _email.text,
-      password: _pass.text,
-      passwordRepeat: _pass2.text,
-    ).validate();
-    if (v != null) {
-      setState(() => _error = v);
-      return;
-    }
     setState(() {
       _busy = true;
       _error = null;
     });
-    final err = await DriverAuth.signUp(
-      name: _name.text.trim(),
-      busNumber: _bus.text.trim(),
-      email: _email.text.trim(),
-      password: _pass.text,
-    );
+    final err = await DriverAuth.signIn(_login.text, _pass.text);
     if (!mounted) return;
     setState(() {
       _busy = false;
@@ -172,25 +136,24 @@ class _SignupFormState extends State<_SignupForm> {
 
   @override
   Widget build(BuildContext context) {
-    InputDecoration dec(String l) => InputDecoration(labelText: l, border: const OutlineInputBorder());
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
+        Text(widget.intro),
+        const SizedBox(height: 16),
         TextField(
-            controller: _name,
-            textCapitalization: TextCapitalization.words,
-            decoration: dec('Ism va familiya')),
-        const SizedBox(height: 12),
-        TextField(controller: _bus, decoration: dec('Avtobus raqami (masalan, Q-01)')),
+          controller: _login,
+          autocorrect: false,
+          keyboardType: TextInputType.visiblePassword,
+          decoration: const InputDecoration(labelText: 'Login', border: OutlineInputBorder()),
+        ),
         const SizedBox(height: 12),
         TextField(
-            controller: _email,
-            keyboardType: TextInputType.emailAddress,
-            decoration: dec('Email')),
-        const SizedBox(height: 12),
-        TextField(controller: _pass, obscureText: true, decoration: dec('Parol (kamida 6 belgi)')),
-        const SizedBox(height: 12),
-        TextField(controller: _pass2, obscureText: true, decoration: dec('Parolni takrorlang')),
+          controller: _pass,
+          obscureText: true,
+          decoration: const InputDecoration(labelText: 'Parol', border: OutlineInputBorder()),
+          onSubmitted: (_) => _busy ? null : _submit(),
+        ),
         if (_error != null)
           Padding(
             padding: const EdgeInsets.only(top: 12),
@@ -199,70 +162,9 @@ class _SignupFormState extends State<_SignupForm> {
         const SizedBox(height: 20),
         FilledButton(
           onPressed: _busy ? null : _submit,
-          child: Text(_busy ? 'Yuborilmoqda...' : 'Ro\'yxatdan o\'tish'),
+          child: Text(_busy ? 'Kirilmoqda...' : 'Kirish'),
         ),
-        const SizedBox(height: 12),
-        const Text(
-            'Ro\'yxatdan o\'tgach, tizim egasi tasdiqlaguncha joylashuv yuborilmaydi.'),
       ],
-    );
-  }
-}
-
-class _LoginScreen extends StatefulWidget {
-  const _LoginScreen();
-  @override
-  State<_LoginScreen> createState() => _LoginScreenState();
-}
-
-class _LoginScreenState extends State<_LoginScreen> {
-  final _email = TextEditingController();
-  final _pass = TextEditingController();
-  String? _error;
-  bool _busy = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-        padding: const EdgeInsets.all(24),
-        children: [
-          const Text('Avval ro\'yxatdan o\'tgan bo\'lsangiz, email va parol bilan kiring.'),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _email,
-            keyboardType: TextInputType.emailAddress,
-            decoration: const InputDecoration(labelText: 'Login (email)', border: OutlineInputBorder()),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _pass,
-            obscureText: true,
-            decoration: const InputDecoration(labelText: 'Parol', border: OutlineInputBorder()),
-          ),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-            ),
-          const SizedBox(height: 20),
-          FilledButton(
-            onPressed: _busy
-                ? null
-                : () async {
-                    setState(() {
-                      _busy = true;
-                      _error = null;
-                    });
-                    final err = await DriverAuth.signIn(_email.text, _pass.text);
-                    if (!mounted) return;
-                    setState(() {
-                      _busy = false;
-                      _error = err;
-                    });
-                  },
-            child: Text(_busy ? 'Kirilmoqda...' : 'Kirish'),
-          ),
-        ],
     );
   }
 }
@@ -284,7 +186,15 @@ class _DriverScreenState extends State<DriverScreen> {
   void initState() {
     super.initState();
     _svc.addListener(_onChange);
-    _svc.init().then((_) => _number.text = _svc.number);
+    _svc.init().then((_) async {
+      if (_svc.number.isEmpty) {
+        try {
+          final snap = await widget.ctx.db!.ref('driverProfiles/${widget.uid}/bus').get();
+          if (snap.value is String) _svc.setNumber(snap.value as String);
+        } catch (_) {}
+      }
+      if (mounted) _number.text = _svc.number;
+    });
   }
 
   void _onChange() => setState(() {});
@@ -335,6 +245,19 @@ class _DriverScreenState extends State<DriverScreen> {
                 labelText: 'Avtobus raqami (masalan, Q-01)', border: OutlineInputBorder()),
             onChanged: s.setNumber,
           ),
+          if (widget.ctx.routes.length > 1) ...[
+            const SizedBox(height: 16),
+            const Text('Yo\'nalish', style: TextStyle(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            SegmentedButton<String>(
+              segments: [
+                for (final r in widget.ctx.routes)
+                  ButtonSegment(value: r.id, label: Text(r.name)),
+              ],
+              selected: {routeFor(widget.ctx.routes, s.routeId).id},
+              onSelectionChanged: s.active ? null : (v) => s.setRoute(v.first),
+            ),
+          ],
           const SizedBox(height: 16),
           SegmentedButton<TripDirection>(
             segments: const [
@@ -482,7 +405,7 @@ class _NotConnectedYet extends StatelessWidget {
         const SizedBox(height: 16),
         Text(
           'Siz hozir ilovaning sinov versiyasidasiz. U hali serverga ulanmagan, '
-          'shuning uchun haydovchi ro\'yxatdan o\'ta olmaydi va avtobus joylashuvi yuborilmaydi.',
+          'shuning uchun haydovchi kira olmaydi va avtobus joylashuvi yuborilmaydi.',
           style: t.bodyLarge,
         ),
         const SizedBox(height: 12),
@@ -493,7 +416,7 @@ class _NotConnectedYet extends StatelessWidget {
         const SizedBox(height: 12),
         Text(
           'Server ulangach, ilovada "Yangilash" tugmasi chiqadi. Yangilagandan keyin '
-          'bu bo\'limda ro\'yxatdan o\'tish ochiladi.',
+          'bu bo\'limda kirish ochiladi.',
           style: t.bodyLarge,
         ),
         if (onSwitchRole != null) ...[

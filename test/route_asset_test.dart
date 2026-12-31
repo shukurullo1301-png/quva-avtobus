@@ -15,4 +15,21 @@ void main() {
     expect(distanceM(route.path.points.first, route.stops.first.point), lessThan(200));
     expect(distanceM(route.path.points.last, route.stops.last.point), lessThan(200));
   });
+
+  test('ikkala yo\'nalish o\'qiladi va yo\'l bo\'yicha', () {
+    final all = RouteData.parseAll(File('assets/route.json').readAsStringSync());
+    expect(all.map((r) => r.id), ['quva-fargona', 'talmazar']);
+    final t = all[1];
+    expect(t.name, 'Talmazar orqali');
+    expect(t.path.points.length, greaterThan(100));
+    expect(t.path.lengthM / 1000, inInclusiveRange(25, 40));
+    for (final s in t.stops) {
+      final nearest = t.path.points.map((p) => distanceM(p, s.point)).reduce((a, b) => a < b ? a : b);
+      expect(nearest, lessThan(200), reason: s.name);
+    }
+    expect(t.stops.map((s) => s.name), contains('Talmazar'));
+    // Noma'lum yoki eski nom birinchi yo'nalishga tushadi.
+    expect(routeFor(all, null).id, 'quva-fargona');
+    expect(routeFor(all, 'talmazar').id, 'talmazar');
+  });
 }

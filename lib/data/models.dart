@@ -73,12 +73,16 @@ class BusState {
   final bool active;
   final BusPoint? point;
 
+  /// Haydovchi tanlagan yo'nalish nomi (null: eski ilova, birinchi yo'nalish).
+  final String? routeId;
+
   const BusState({
     required this.id,
     required this.number,
     required this.direction,
     required this.active,
     this.point,
+    this.routeId,
   });
 
   static BusState fromJson(String id, Map<dynamic, dynamic> m) => BusState(
@@ -89,5 +93,6 @@ class BusState {
         direction: TripDirection.fromCode(m['dir']),
         active: m['active'] == true,
         point: m['p'] is Map ? BusPoint.fromJson(m['p'] as Map) : null,
+        routeId: m['route'] is String ? m['route'] as String : null,
       );
 }

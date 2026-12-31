@@ -13,10 +13,14 @@ import 'ui/update_banner.dart';
 
 /// Ilova holati: Firebase ulanganmi yoki namoyish rejimidami.
 class AppContext {
+  /// Asosiy (birinchi) yo'nalish.
   final RouteData route;
+  /// Barcha yo'nalishlar; birinchisi [route].
+  final List<RouteData> routes;
   final FirebaseDatabase? db;
   final BusSource source;
-  AppContext(this.route, this.db, this.source);
+  AppContext(this.route, this.db, this.source, {List<RouteData>? routes})
+      : routes = routes ?? [route];
   bool get firebaseReady => db != null;
 }
 
@@ -35,12 +39,15 @@ Future<FirebaseDatabase?> _initFirebase() async {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final route = await RouteData.load();
+  final routes = await RouteData.loadAll();
+  final route = routes.first;
   final db = await _initFirebase();
   final prefs = await SharedPreferences.getInstance();
   final forceDemo = prefs.getBool('force_demo') ?? false;
-  final source = (db == null || forceDemo) ? DemoBusSource(route) : FirebaseBusSource(db);
-  runApp(QuvaAvtobusApp(ctx: AppContext(route, db, source)));
+  final source = (db == null || forceDemo)
+      ? DemoBusSource(route, others: routes.skip(1).toList())
+      : FirebaseBusSource(db);
+  runApp(QuvaAvtobusApp(ctx: AppContext(route, db, source, routes: routes)));
 }
 
 class QuvaAvtobusApp extends StatelessWidget {

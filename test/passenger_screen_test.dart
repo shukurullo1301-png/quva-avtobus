@@ -43,4 +43,27 @@ void main() {
     final visible = visibleBuses([], now);
     expect(visible, isEmpty);
   });
+
+  testWidgets('yo\'nalish tanlanadi: Talmazar avtobusi faqat o\'z yo\'nalishida', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final routes = RouteData.parseAll(File('assets/route.json').readAsStringSync());
+    final ctx = AppContext(routes.first, null,
+        DemoBusSource(routes.first, others: routes.skip(1).toList()),
+        routes: routes);
+    await tester.pumpWidget(MaterialApp(home: PassengerScreen(ctx: ctx)));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Talmazar orqali'), findsOneWidget);
+    expect(find.textContaining('Q-01'), findsWidgets);
+    expect(find.textContaining('T-01'), findsNothing);
+
+    await tester.tap(find.text('Talmazar orqali'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.textContaining('T-01'), findsWidgets);
+    expect(find.textContaining('Q-01'), findsNothing);
+    final p = await SharedPreferences.getInstance();
+    expect(p.getString('route_id'), 'talmazar');
+    await tester.pumpWidget(const SizedBox());
+  });
 }
