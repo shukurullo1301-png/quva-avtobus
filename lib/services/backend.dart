@@ -256,7 +256,9 @@ String _authError(FirebaseAuthException e, {required String fallback}) {
     case 'operation-not-allowed':
       return 'Kirish hozir yopiq (Firebase sozlamasi)';
     default:
-      return '$fallback (${e.code})';
+      // Noma'lum xatoda Firebase xabarini ham ko'rsatamiz, sababi ko'rinsin.
+      final msg = (e.message ?? '').trim();
+      return msg.isEmpty ? '$fallback (${e.code})' : '$fallback (${e.code}): $msg';
   }
 }
 

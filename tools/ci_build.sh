@@ -18,7 +18,7 @@ KS=android/app/release.p12
 # 1) Firebase sozlamasi
 if [ -f google-services.json ]; then cp google-services.json android/app/google-services.json; fi
 if [ ! -f android/app/google-services.json ] && [ -n "${GOOGLE_SERVICES_JSON:-}" ]; then
-  GS_VAL="$(printf '%s' "$GOOGLE_SERVICES_JSON" | tr -d '[:space:]')"
+  GS_VAL="$(printf '%s' "$GOOGLE_SERVICES_JSON" | tr -d '[:space:]"'"'"'')"
   case "$GS_VAL" in
     "{"*)
       printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json ;;
@@ -50,6 +50,26 @@ with open("android/app/google-services.json", "w") as f:
 PY
       ;;
   esac
+fi
+# Kalitni tekshirish (kalitning o'zi jurnalga yozilmaydi)
+if [ -f android/app/google-services.json ]; then
+  python3 - <<'PY' || true
+import json, re, urllib.request, urllib.error
+cfg = json.load(open("android/app/google-services.json"))
+cl = cfg["client"][0]
+key = cl["api_key"][0]["current_key"]
+print("Kalit shakli:", "to'g'ri" if re.fullmatch(r"AIza[0-9A-Za-z_-]{35}", key) else f"NOTO'G'RI (uzunligi {len(key)})")
+print("Ilova:", cl["client_info"]["mobilesdk_app_id"], cl["client_info"]["android_client_info"]["package_name"])
+try:
+    r = urllib.request.urlopen(f"https://identitytoolkit.googleapis.com/v1/projects?key={key}", timeout=20)
+    print("Identity Toolkit javobi:", r.status)
+except urllib.error.HTTPError as e:
+    try: msg = json.load(e)["error"]["message"]
+    except Exception: msg = ""
+    print("Identity Toolkit xatosi:", e.code, msg.replace(key, "***"))
+except Exception as e:
+    print("Identity Toolkit tekshirilmadi:", type(e).__name__)
+PY
 fi
 LIVE=0
 if [ -f android/app/google-services.json ]; then LIVE=1; echo "Firebase sozlamasi topildi: jonli rejim"; else echo "Firebase sozlamasi yo'q: namoyish rejimi"; fi
