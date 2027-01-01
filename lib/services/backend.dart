@@ -13,6 +13,28 @@ import '../data/route_data.dart';
 abstract class BusSource {
   Stream<List<BusState>> watchBuses();
   bool get isDemo;
+
+  /// Avtobus bosilganda ko'rsatiladigan haydovchi ma'lumoti (ism, telefon).
+  /// Boshqaruvchi kiritmagan bo'lsa null.
+  Future<DriverPublicInfo?> driverInfo(String busId);
+}
+
+/// Yo'lovchiga ko'rinadigan haydovchi ma'lumoti: boshqaruvchi kiritadi.
+class DriverPublicInfo {
+  final String name;
+  final String phone;
+  final String bus;
+  const DriverPublicInfo({required this.name, this.phone = '', this.bus = ''});
+
+  static DriverPublicInfo? fromJson(Object? v) {
+    if (v is! Map) return null;
+    final name = (v['name'] ?? '').toString().trim();
+    if (name.isEmpty) return null;
+    return DriverPublicInfo(
+        name: name,
+        phone: (v['phone'] ?? '').toString().trim(),
+        bus: (v['bus'] ?? '').toString().trim());
+  }
 }
 
 /// Reysda bo'lmagan yoki shuncha vaqtdan beri xabar bermagan avtobus
@@ -33,6 +55,12 @@ class FirebaseBusSource implements BusSource {
 
   @override
   bool get isDemo => false;
+
+  @override
+  Future<DriverPublicInfo?> driverInfo(String busId) async {
+    final snap = await db.ref('busInfo/$busId').get().timeout(const Duration(seconds: 10));
+    return DriverPublicInfo.fromJson(snap.value);
+  }
 
   @override
   Stream<List<BusState>> watchBuses() =>
@@ -56,6 +84,10 @@ class DemoBusSource implements BusSource {
 
   @override
   bool get isDemo => true;
+
+  @override
+  Future<DriverPublicInfo?> driverInfo(String busId) async =>
+      const DriverPublicInfo(name: 'Namuna haydovchi', phone: '+998 90 000 00 00');
 
   @override
   Stream<List<BusState>> watchBuses() async* {
@@ -161,11 +193,14 @@ class NewDriverData {
   final String busNumber;
   final String login;
   final String password;
+  /// Yo'lovchilarga ko'rinadi (ixtiyoriy).
+  final String phone;
   const NewDriverData({
     required this.name,
     required this.busNumber,
     required this.login,
     required this.password,
+    this.phone = '',
   });
 
   /// Xato bo'lsa, ko'rsatiladigan matn; hammasi joyida bo'lsa null.
@@ -178,6 +213,10 @@ class NewDriverData {
       return 'Login 3-30 ta lotin harfi yoki raqam bo\'lsin (bo\'sh joysiz)';
     }
     if (password.length < 6) return 'Parol kamida 6 belgi bo\'lsin';
+    final ph = phone.trim();
+    if (ph.isNotEmpty && !RegExp(r'^\+?[0-9 ()-]{7,25}$').hasMatch(ph)) {
+      return 'Telefon raqami noto\'g\'ri';
+    }
     return null;
   }
 }
@@ -188,12 +227,14 @@ class DriverEntry {
   final String name;
   final String bus;
   final String login;
+  final String phone;
   final bool enabled;
   const DriverEntry(
       {required this.uid,
       required this.name,
       required this.bus,
       required this.login,
+      this.phone = '',
       required this.enabled});
 }
 
@@ -293,6 +334,7 @@ class AdminService {
           name: (p['name'] ?? '').toString(),
           bus: (p['bus'] ?? '').toString(),
           login: (p['login'] ?? '').toString(),
+          phone: (p['phone'] ?? '').toString(),
           enabled: enabled[k] == true,
         ));
       });
@@ -340,13 +382,20 @@ class AdminService {
           email: loginToEmail(login), password: d.password);
       final uid = cred.user!.uid;
       await auth.signOut();
+      final phone = d.phone.trim();
       await db.ref().update({
         'drivers/$uid': true,
         'driverProfiles/$uid': {
           'name': d.name.trim(),
           'bus': d.busNumber.trim(),
           'login': login,
+          if (phone.isNotEmpty) 'phone': phone,
           'created': ServerValue.timestamp,
+        },
+        'busInfo/$uid': {
+          'name': d.name.trim(),
+          'bus': d.busNumber.trim(),
+          if (phone.isNotEmpty) 'phone': phone,
         },
       });
       return null;

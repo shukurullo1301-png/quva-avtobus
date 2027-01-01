@@ -25,6 +25,12 @@ void main() {
     expect(d(l: 'al').validate(), isNotNull);
     expect(d(l: 'ali 01').validate(), isNotNull);
     expect(d(p: '123').validate(), isNotNull);
+    expect(NewDriverData(name: 'Ali Valiyev', busNumber: '40 609 RAA', login: 'ali01',
+            password: 'parol123', phone: '+998 91 130 73 45')
+        .validate(), isNull);
+    expect(NewDriverData(name: 'Ali Valiyev', busNumber: 'Q-01', login: 'ali01',
+            password: 'parol123', phone: 'abc')
+        .validate(), isNotNull);
   });
 
   test('login emailga aylantiriladi va qaytariladi', () {

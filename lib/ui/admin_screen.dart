@@ -193,7 +193,11 @@ class AdminScreen extends StatelessWidget {
               final d = list[i];
               return SwitchListTile(
                 title: Text(d.name),
-                subtitle: Text('Avtobus ${d.bus} · login: ${d.login}'),
+                subtitle: Text([
+                  'Avtobus ${d.bus}',
+                  if (d.phone.isNotEmpty) d.phone,
+                  'login: ${d.login}',
+                ].join(' · ')),
                 value: d.enabled,
                 onChanged: (v) => admin.setEnabled(d.uid, v),
               );
@@ -217,12 +221,17 @@ class _AddDriverDialogState extends State<_AddDriverDialog> {
   final _bus = TextEditingController();
   final _login = TextEditingController();
   final _pass = TextEditingController();
+  final _phone = TextEditingController();
   String? _error;
   bool _busy = false;
 
   Future<void> _submit() async {
     final data = NewDriverData(
-        name: _name.text, busNumber: _bus.text, login: _login.text, password: _pass.text);
+        name: _name.text,
+        busNumber: _bus.text,
+        login: _login.text,
+        password: _pass.text,
+        phone: _phone.text);
     final v = data.validate();
     if (v != null) {
       setState(() => _error = v);
@@ -263,7 +272,12 @@ class _AddDriverDialogState extends State<_AddDriverDialog> {
                 textCapitalization: TextCapitalization.words,
                 decoration: dec('Ism va familiya')),
             const SizedBox(height: 12),
-            TextField(controller: _bus, decoration: dec('Avtobus raqami (masalan, Q-01)')),
+            TextField(controller: _bus, decoration: dec('Avtobus raqami (masalan, 40 609 RAA)')),
+            const SizedBox(height: 12),
+            TextField(
+                controller: _phone,
+                keyboardType: TextInputType.phone,
+                decoration: dec('Telefon (yo\'lovchilarga ko\'rinadi)')),
             const SizedBox(height: 12),
             TextField(controller: _login, autocorrect: false, decoration: dec('Login (masalan, ali01)')),
             const SizedBox(height: 12),

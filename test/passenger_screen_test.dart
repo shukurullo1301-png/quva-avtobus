@@ -66,4 +66,19 @@ void main() {
     expect(p.getString('route_id'), 'talmazar');
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('avtobus bosilganda haydovchi ismi va telefoni chiqadi', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final route = RouteData.parse(File('assets/route.json').readAsStringSync());
+    final ctx = AppContext(route, null, DemoBusSource(route));
+    await tester.pumpWidget(MaterialApp(home: PassengerScreen(ctx: ctx)));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.textContaining('Q-01 ·'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Namuna haydovchi'), findsOneWidget);
+    expect(find.text('+998 90 000 00 00'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
 }

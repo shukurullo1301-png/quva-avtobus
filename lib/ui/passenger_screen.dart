@@ -210,7 +210,10 @@ class _PassengerScreenState extends State<PassengerScreen> {
                       point: _ll(r.eta.estimatedPosition),
                       width: 74,
                       height: 34,
-                      child: _BusBadge(bus: r.bus, stale: r.eta.stale),
+                      child: GestureDetector(
+                        onTap: () => _showBus(r.bus, r.eta),
+                        child: _BusBadge(bus: r.bus, stale: r.eta.stale),
+                      ),
                     ),
                 ]),
                 Align(
@@ -287,7 +290,7 @@ class _PassengerScreenState extends State<PassengerScreen> {
                                         'Oxirgi marta ${lastSeenText(r.eta.lastSeenMinutes)} ko\'rindi'),
                                     trailing: Text(etaText(r.eta),
                                         style: const TextStyle(fontWeight: FontWeight.w600)),
-                                    onTap: () => _map.move(_ll(r.eta.estimatedPosition), 13),
+                                    onTap: () => _showBus(r.bus, r.eta),
                                   ),
                               ],
                             ),
@@ -296,6 +299,20 @@ class _PassengerScreenState extends State<PassengerScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// Avtobus bosilganda: raqami, haydovchi ismi va telefoni.
+  Future<void> _showBus(BusState bus, EtaResult eta) async {
+    _map.move(_ll(eta.estimatedPosition), 13);
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => _BusInfoSheet(
+        bus: bus,
+        eta: eta,
+        info: widget.ctx.source.driverInfo(bus.id),
       ),
     );
   }
@@ -342,6 +359,64 @@ class _PassengerScreenState extends State<PassengerScreen> {
     } catch (_) {
       if (mounted) setState(() => _myError = 'Joylashuvni aniqlab bo\'lmadi. Qayta tanlab ko\'ring.');
     }
+  }
+}
+
+class _BusInfoSheet extends StatelessWidget {
+  final BusState bus;
+  final EtaResult eta;
+  final Future<DriverPublicInfo?> info;
+  const _BusInfoSheet({required this.bus, required this.eta, required this.info});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(bus.number, style: t.headlineSmall),
+            const SizedBox(height: 4),
+            Text('${bus.direction.label} · ${etaText(eta)}'),
+            const SizedBox(height: 16),
+            FutureBuilder<DriverPublicInfo?>(
+              future: info,
+              builder: (context, snap) {
+                if (snap.connectionState != ConnectionState.done) {
+                  return const LinearProgressIndicator();
+                }
+                final d = snap.data;
+                if (d == null) {
+                  return const Text('Haydovchi ma\'lumoti kiritilmagan.');
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [
+                      const Icon(Icons.person),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(d.name, style: t.titleMedium)),
+                    ]),
+                    if (d.phone.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      FilledButton.icon(
+                        icon: const Icon(Icons.call),
+                        label: Text(d.phone),
+                        onPressed: () => launchUrl(
+                            Uri.parse('tel:${d.phone.replaceAll(RegExp(r'[^0-9+]'), '')}')),
+                      ),
+                    ],
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
