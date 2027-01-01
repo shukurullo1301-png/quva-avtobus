@@ -88,4 +88,15 @@ void main() {
     await tester.pump();
     expect(find.text('Kim sifatida foydalanasiz?'), findsOneWidget);
   });
+
+  testWidgets('orqaga tugmasi ilovani yopmaydi, bosh sahifaga qaytaradi', (tester) async {
+    SharedPreferences.setMockInitialValues({UserRole.key: UserRole.driver});
+    await tester.pumpWidget(MaterialApp(home: RoleGate(ctx: _ctx())));
+    await tester.pump();
+    expect(find.text('Bu xato emas'), findsOneWidget);
+    final handled = await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(handled, isTrue);
+    expect(find.text('Kim sifatida foydalanasiz?'), findsOneWidget);
+  });
 }

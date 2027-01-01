@@ -62,6 +62,20 @@ class _RoleGateState extends State<RoleGate> {
   @override
   Widget build(BuildContext context) {
     if (!_loaded) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    final screen = _screen();
+    if (_role == null) return screen;
+    // Telefonning "orqaga" tugmasi ilovani yopmasin: bosh sahifaga qaytaradi.
+    // Tanlangan bo'lim eslab qolinadi, haydovchining reysi ham to'xtamaydi.
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _role = null);
+      },
+      child: screen,
+    );
+  }
+
+  Widget _screen() {
     switch (_role) {
       case UserRole.passenger:
         return PassengerScreen(ctx: widget.ctx, onSwitchRole: () => _set(null));
